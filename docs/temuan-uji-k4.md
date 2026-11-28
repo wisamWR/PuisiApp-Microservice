@@ -34,7 +34,7 @@ mood, tema, cari, vote, simpan, notifikasi, admin) tidak mengalami regresi.
 
 | # | Tingkat | Masalah | Lokasi |
 | --- | --- | --- | --- |
-| R1 | Tinggi | `postgres-replica` (PR #30) unhealthy pada volume lama: `no pg_hba.conf entry for replication connection ... user "replicator"`. Skrip init hanya jalan saat volume baru dibuat | `infra/postgres/init/02-replikasi.sh` |
+| R1 | Tinggi | `postgres-replica` (PR #30) unhealthy pada volume lama: `no pg_hba.conf entry for replication connection ... user "replicator"`. Skrip init hanya jalan saat volume baru dibuat | ✅ Skrip `infra/postgres/migrasi/2026-11-27-replikasi.sh` sudah ada; kini tercantum di runbook "Upgrade dari volume lama". Teruji: replika `streaming` |
 | R2 | Info | `.env.example` kini butuh `REPLICATION_DB_PASS`; `.env` lama tanpa variabel itu membuat init gagal | `.env.example` |
 
 ## Cara reproduksi singkat K1–K3

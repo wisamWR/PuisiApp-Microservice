@@ -25,6 +25,15 @@ export default function PoemDetailPage() {
   const [downloadingCert, setDownloadingCert] = useState(false)
 
   const demoPoem = SAMPLE_MOOD_POEMS.find((p) => p.poem_id === id) || null
+  // Riwayat authorship hanya untuk pemilik (API membalas 404 untuk akun lain).
+  const isPemilik = Boolean(user?.id && poem?.author_id && poem.author_id === user.id)
+  // Teks per larik untuk kartu emosi: indeks sama dengan emotion-worker (baris tidak kosong).
+  const teksLarik = demoPoem
+    ? demoPoem.text_lines
+    : String(poem?.body ?? '')
+        .split(/\r?\n/)
+        .map((b) => b.trim())
+        .filter(Boolean)
 
   useEffect(() => {
     let aktif = true
@@ -89,6 +98,12 @@ export default function PoemDetailPage() {
     let attempts = 0
     const maxAttempts = 8
 
+    if (!isPemilik) {
+      return () => {
+        aktif = false
+      }
+    }
+
     const fetchAuthorship = () => {
       api
         .get(`/poems/${encodeURIComponent(id)}/authorship`)
@@ -99,7 +114,7 @@ export default function PoemDetailPage() {
         })
         .catch((err) => {
           if (!aktif) return
-          const status = err?.response?.status
+          const status = err?.status ?? err?.response?.status
           if (status === 401) {
             setAuthorshipError('Masuk terlebih dahulu untuk melihat riwayat authorship dan mengunduh sertifikat.')
             return
@@ -124,7 +139,7 @@ export default function PoemDetailPage() {
       aktif = false
       if (retryTimer) clearTimeout(retryTimer)
     }
-  }, [id])
+  }, [id, isPemilik])
 
   async function handleDownloadCertificate() {
     setDownloadingCert(true)
@@ -208,10 +223,11 @@ export default function PoemDetailPage() {
         ) : (
           <EmotionFlowPanel
             emotionData={emotionData}
-            textLines={demoPoem ? demoPoem.text_lines : []}
+            textLines={teksLarik}
           />
         )}
 
+        {isPemilik && (
         <section className="authorship-panel" aria-label="Bukti waktu dan riwayat authorship">
           <div className="authorship-header">
             <h2>Riwayat &amp; Bukti Waktu Authorship</h2>
@@ -250,6 +266,7 @@ export default function PoemDetailPage() {
             penetapan hak cipta secara resmi.
           </p>
         </section>
+        )}
 
         <CommentSection
           poemId={id}

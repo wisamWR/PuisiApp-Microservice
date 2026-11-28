@@ -4,6 +4,7 @@ import { createClient } from 'redis';
 import { CircuitBreaker } from './circuit-breaker.js';
 import { buatServerHttp } from './http.js';
 import { buatIndeksTema } from './indeks-tema.js';
+import { ambilNamaProfil } from './profil.js';
 import { mulaiKonsumenThemeFeed } from './konsumen-event.js';
 
 const log = buatLogger(process.env.SERVICE_NAME || 'theme-feed');
@@ -34,7 +35,7 @@ const circuitBreaker = new CircuitBreaker({
   resetTimeoutMs: Number.parseInt(process.env.CB_RESET_TIMEOUT_MS || '5000', 10),
 });
 
-const indeksTema = buatIndeksTema(redis);
+const indeksTema = buatIndeksTema(redis, { ambilNamaProfil });
 const server = buatServerHttp({ indeksTema, circuitBreaker });
 
 server.listen(port, '0.0.0.0', () => {

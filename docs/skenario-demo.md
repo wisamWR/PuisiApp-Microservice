@@ -40,23 +40,31 @@ Buka juga RabbitMQ UI http://localhost:15672 di tab lain (opsional, untuk menunj
 | 2 | Pilih suasana hati **Sedih**, mode **Senada**, buka **Mood Feed** | Feed berisi puisi bernuansa sedih, diurutkan menurut skor emosi; dibaca dari Redis | k5 |
 | 3 | Ganti mode ke **Menghibur** | Puisi senang/cinta muncul untuk menghibur pembaca yang sedih | k5 |
 | 4 | Pada salah satu kartu, tekan **naik** (upvote), lalu ubah menjadi turun | Skor berubah langsung; satu suara per pengguna per puisi | k9 |
-| 5 | Jendela `penyair01`: **Tulis Puisi**, isi judul dan isi, pilih bait kutipan dan template | Pratinjau gambar kutipan berubah saat bait/template diganti; draf tersimpan otomatis | k2 |
+| 5 | Jendela `penyair01`: **Tulis Puisi**, isi judul dan isi (pakai teks 8 larik di bawah), pilih bait kutipan dan template | Pratinjau gambar kutipan berubah saat bait/template diganti; draf tersimpan otomatis | k2 |
 | 6 | **Kirim puisi** | Langsung diterima (202) lalu status pemrosesan bergerak sendiri (SSE): analisis emosi, gambar kutipan, pemeriksaan keaslian selesai, puisi terbit | k2, k5, k7 |
 | 7 | Gulir ke bawah di halaman puisi | Analisis emosi per larik dan nuansa utama | k5 |
 | 8 | Klik ikon lonceng / **Notifikasi**, lalu **Puisi Saya** | Notifikasi "sudah terbit"; daftar puisi sendiri per status | k2 |
-| 9 | Jendela private (pembaca): **Tulis Puisi**, salin puisi milik `penyair01` (teks di bawah), kirim | Pemeriksaan keaslian menemukan kemiripan 100%: puisi **ditahan**, tidak terbit | k7, k2 |
+| 9 | Jendela private (pembaca): **Tulis Puisi**, salin persis puisi dari langkah 5 dengan judul lain, kirim | Pemeriksaan keaslian menemukan kemiripan 100%: puisi **ditahan**, tidak terbit | k7, k2 |
 | 10 | Masih di akun pembaca: buka **Notifikasi** dan **Puisi Saya** (filter Ditahan) | Notifikasi "ditahan" beserta alasan skor kemiripan | k2 |
 | 11 | Jendela `penyair01`: coba vote puisi sendiri | Ditolak: tidak boleh memberi suara pada karya sendiri | k9 |
 
-Teks untuk langkah 9 (puisi seed "Langkah yang Gemilang" milik `penyair01`):
+Teks untuk langkah 5 dan 9:
 
 ```
-Semangat tumbuh bersama harapan
-Aku bangga melihat kemenangan
+Di bawah langit kota yang kelabu
+Aku berjalan menyusuri trotoar basah
+Lampu jalan berkedip menahan kantuk
+Dan angin membawa aroma tanah
 
-Wajah ceria menyambut cahaya
-Perjuangan terasa indah dan gemilang
+Kau pernah berdiri di sudut itu
+Menungguku dengan payung merah jambu
+Kini hanya bayang yang tertinggal
+Di antara deru kendaraan yang berlalu
 ```
+
+Jangan memakai puisi seed untuk langkah 9: hampir semuanya pendek (< 15 shingle) dan,
+sesuai rancangan k7, puisi sependek itu paling tinggi dinilai MIRIP dan tidak pernah
+ditahan otomatis.
 
 ## 3. Poin penjelasan arsitektur (sambil menunggu langkah 6)
 

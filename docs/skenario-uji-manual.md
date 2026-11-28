@@ -133,13 +133,13 @@ belum memuat nama penulis.
 
 | # | Tingkat | Temuan | Lokasi |
 | --- | --- | --- | --- |
-| 1 | Tinggi | Puisi pendek (< 15 shingle, kira-kira ≤ 4 larik) tidak pernah bisa "suspected_plagiarism": salinan 100% puisi seed tetap terbit sebagai "Mirip". Langkah 9 di `skenario-demo.md` pasti gagal. Perlu ambang yang lebih kecil, atau demo memakai puisi panjang | `services/similarity-worker/src/app/similarity.py:87` |
+| 1 | Tinggi | Puisi pendek (< 15 shingle, kira-kira ≤ 4 larik) tidak pernah bisa "suspected_plagiarism": salinan 100% puisi seed tetap terbit sebagai "Mirip". Langkah 9 di `skenario-demo.md` pasti gagal. Perlu ambang yang lebih kecil, atau demo memakai puisi panjang | ✅ Sesuai rancangan k7 (< 15 shingle tidak ditahan otomatis); `skenario-demo.md` langkah 9 kini memakai puisi 8 larik |
 | 2 | Tinggi (lokal) | `.env` lokal usang: auth stub, prod compose, variabel host baru tidak ada → semua endpoint login 500 | `.env` |
 | 3 | Sedang | `POST /api/auth/refresh` memakai peran lama yang disimpan di Redis; perubahan peran (termasuk penurunan admin) baru berlaku setelah login ulang | `services/token-service/src/refresh.js:20` |
-| 4 | Rendah | Profil awal memakai username sebagai nama tampil padahal `user.registered` sudah membawa `display_name` | `services/profile-service/src/profil.js:13` |
-| 5 | Rendah | Feed tema menampilkan "Penyair PuisiApp" (nilai cadangan) untuk semua penulis | `services/theme-feed-service/src/indeks-tema.js:36` |
+| 4 | Rendah | Profil awal memakai username sebagai nama tampil padahal `user.registered` sudah membawa `display_name` | ✅ Profil awal memakai `display_name` dari `user.registered` |
+| 5 | Rendah | Feed tema menampilkan "Penyair PuisiApp" (nilai cadangan) untuk semua penulis | ✅ theme-feed memproyeksikan nama dari event `user.*`, akun lama diambil dari profile-service |
 | 6 | Rendah | Emosi dominan beda antara detail puisi (`cinta`) dan `/api/emotions` (`sedih`) bila skor seri | poem-query vs emotion |
-| 7 | Rendah | Kartu emosi per larik menampilkan "Larik ke-N", bukan teks larik | `frontend/src/pages/PoemDetailPage.jsx` |
-| 8 | Rendah | Non-pemilik mendapat 404 untuk authorship; UI menampilkan "Gagal memuat riwayat authorship" | `PoemDetailPage.jsx:116` |
+| 7 | Rendah | Kartu emosi per larik menampilkan "Larik ke-N", bukan teks larik | ✅ Kartu larik memakai teks isi puisi |
+| 8 | Rendah | Non-pemilik mendapat 404 untuk authorship; UI menampilkan "Gagal memuat riwayat authorship" | ✅ Panel authorship hanya tampil untuk pemilik |
 | 9 | Info | Detail puisi `/api/poems/{id}` wajib login (anonim 401); halaman bagikan `/p/{id}` publik. Pastikan memang sesuai rancangan | `infra/nginx/routes/poem.conf:25` |
 | 10 | Info | k4: `CommentSection` belum dipasang; komentar tanpa nama penulis | `frontend/src/components/comments` |

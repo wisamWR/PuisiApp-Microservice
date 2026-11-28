@@ -17,11 +17,46 @@ export function hitungSkorTema({ skorTema = 0.5, wilsonScore = 0, publishedAt, s
   return Number((0.75 * wilson + 0.15 * tema + 0.1 * peluruhan).toFixed(6));
 }
 
-export function buatIndeksTema(redis) {
+const NAMA_CADANGAN = 'Penyair PuisiApp';
+
+/**
+ * @param {object} redis
+ * @param {{ ambilNamaProfil?: (userId: string) => Promise<string|null> }} [opsi]
+ *        dipakai bila nama penulis belum ada di Redis (akun lama)
+ */
+export function buatIndeksTema(redis, opsi = {}) {
   const keyZset = (tema) => `feed:theme:${tema}`;
   const keyCard = (poemId) => `poem:theme-card:${poemId}`;
+  const keyPenulis = (userId) => `theme:author:${userId}`;
 
   return {
+    /** Simpan nama tampil penulis (proyeksi user.registered / user.profile.updated). */
+    async simpanNamaPenulis(userId, nama, { hanyaBilaKosong = false } = {}) {
+      if (!redis || !userId || typeof nama !== 'string' || !nama.trim()) return;
+      if (hanyaBilaKosong && (await this.namaPenulis(userId))) return;
+      await redis.hSet(keyPenulis(userId), { name: nama.trim() });
+    },
+
+    async namaPenulis(userId) {
+      if (!redis || !userId) return null;
+      const data = await redis.hGetAll(keyPenulis(userId));
+      return data?.name || null;
+    },
+
+    /** Nama untuk kartu: Redis, lalu profile-service (disimpan), lalu nama di kartu. */
+    async resolusiNama(authorId, namaKartu) {
+      if (authorId) {
+        const tersimpan = await this.namaPenulis(authorId);
+        if (tersimpan) return tersimpan;
+        const dariProfil = opsi.ambilNamaProfil ? await opsi.ambilNamaProfil(authorId) : null;
+        if (dariProfil) {
+          await this.simpanNamaPenulis(authorId, dariProfil, { hanyaBilaKosong: true });
+          return dariProfil;
+        }
+      }
+      return namaKartu || NAMA_CADANGAN;
+    },
+
     async simpanKartu(puisi) {
       if (!redis || !puisi?.poem_id) return;
       const themes = Array.isArray(puisi.themes) && puisi.themes.length > 0
@@ -150,7 +185,7 @@ export function buatIndeksTema(redis) {
           poem_id: card.poem_id,
           title: card.title,
           author_id: card.author_id,
-          author_name: card.author_name,
+          author_name: await this.resolusiNama(card.author_id, card.author_name),
           excerpt: card.excerpt,
           themes: card.themes,
           theme: normalTema,
