@@ -198,6 +198,25 @@ docker compose run --rm --no-deps -e DATABASE_URL=postgres://<user>:<pass>@postg
 
 Isi `RELAY_SEJAK`: Debezium tidak menghapus baris outbox, jadi tanpa batas waktu seluruh riwayat outbox diterbitkan ulang (aman karena idempoten, tetapi membanjiri queue).
 
+## Kirim ulang DLQ
+
+Pesan yang gagal 3 kali (atau `GalatPermanen`) menumpuk di `q.<layanan>.dlq` dan tidak
+diproses lagi dengan sendirinya. Setelah penyebabnya diperbaiki dan layanan sudah
+di-deploy ulang, kirim ulang isinya ke antrean utama:
+
+```bash
+docker compose build rabbitmq-topologi
+```
+
+```bash
+docker compose run --rm --no-deps -e ANTREAN=q.comment-service rabbitmq-topologi node bin/kirim-ulang-dlq.js
+```
+
+Hanya pesan yang ada saat perintah mulai yang dikirim ulang (opsional `-e BATAS=10`),
+dengan hitungan percobaan direset. Konsumen idempoten, jadi pesan yang ternyata sudah
+diproses diabaikan. Pesan yang gagal lagi kembali ke DLQ; periksa log layanannya.
+Isi DLQ bisa dilihat di RabbitMQ Management (http://localhost:15672, tab Queues).
+
 ## Image privat
 
 Bila paket GHCR tidak dibuat publik, sebelum `docker compose pull`:
