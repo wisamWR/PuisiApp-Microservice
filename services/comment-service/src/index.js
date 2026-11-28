@@ -1,4 +1,5 @@
 import { uuidValid, bolehHapusKomentar } from './aturan.js';
+import { lengkapiProfil } from './profil-penulis.js';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,8 +110,8 @@ const konsumen = await buatKonsumen({
           `INSERT INTO user_profiles (user_id, username, display_name, updated_at)
            VALUES ($1, $2, $3, now())
            ON CONFLICT (user_id) DO UPDATE
-           SET username = COALESCE(EXCLUDED.username, user_profiles.username),
-               display_name = COALESCE(NULLIF(EXCLUDED.display_name, ''), user_profiles.display_name),
+           SET username = COALESCE(user_profiles.username, EXCLUDED.username),
+               display_name = COALESCE(NULLIF(user_profiles.display_name, ''), EXCLUDED.display_name),
                updated_at = now()`,
           [userIdEvent, username, displayName],
         );
@@ -126,14 +127,20 @@ const konsumen = await buatKonsumen({
           ? event.payload.display_name.trim()
           : null;
 
+      const versi = Number(event.aggregate_version) || 0;
+
       if (userIdEvent && displayName) {
+        // Penjaga versi: user.profile.updated lama (mis. dikirim ulang dari DLQ)
+        // tidak menimpa nama yang lebih baru.
         await tx.query(
-          `INSERT INTO user_profiles (user_id, display_name, updated_at)
-           VALUES ($1, $2, now())
+          `INSERT INTO user_profiles (user_id, display_name, profile_version, updated_at)
+           VALUES ($1, $2, $3, now())
            ON CONFLICT (user_id) DO UPDATE
            SET display_name = EXCLUDED.display_name,
-               updated_at = now()`,
-          [userIdEvent, displayName],
+               profile_version = EXCLUDED.profile_version,
+               updated_at = now()
+           WHERE user_profiles.profile_version <= EXCLUDED.profile_version`,
+          [userIdEvent, displayName, versi],
         );
       }
 
@@ -365,13 +372,14 @@ server.on('request', async (req, res) => {
         });
       }
 
-      const hasil = await pool.query(
+      const ambilKomentar = () => pool.query(
         `SELECT c.id,
                 c.poem_id,
                 c.user_id,
                 COALESCE(NULLIF(u.display_name, ''), NULLIF(u.username, ''), c.user_id) AS author_name,
                 c.content,
-                c.created_at
+                c.created_at,
+                u.user_id IS NULL AS tanpa_profil
          FROM comments c
          LEFT JOIN user_profiles u ON u.user_id = c.user_id
          WHERE c.poem_id = $1 AND c.deleted_at IS NULL
@@ -379,6 +387,21 @@ server.on('request', async (req, res) => {
          LIMIT $2 OFFSET $3`,
         [poemId, limit, offset],
       );
+
+      let hasil = await ambilKomentar();
+
+      // Penulis tanpa baris user_profiles (akun lama sebelum proyeksi ada):
+      // ambil namanya dari profile-service sekali, lalu baca ulang.
+      const tanpaProfil = hasil.rows.filter((r) => r.tanpa_profil).map((r) => r.user_id);
+      if (tanpaProfil.length > 0) {
+        const ditambah = await lengkapiProfil(pool, tanpaProfil).catch((err) => {
+          log.warn('gagal melengkapi nama penulis', { message: err.message });
+          return 0;
+        });
+        if (ditambah > 0) hasil = await ambilKomentar();
+      }
+
+      for (const r of hasil.rows) delete r.tanpa_profil;
 
       return kirimJson(res, 200, {
         page,
@@ -461,7 +484,19 @@ server.on('request', async (req, res) => {
         },
       );
 
-      return kirimJson(res, 201, hasil);
+      // Pastikan nama penulis ada di proyeksi (akun lama), lalu sertakan di
+      // respons agar bentuknya sama dengan item daftar komentar.
+      await lengkapiProfil(pool, [userId]).catch(() => 0);
+      const nama = await pool.query(
+        `SELECT COALESCE(NULLIF(display_name, ''), NULLIF(username, '')) AS author_name
+         FROM user_profiles WHERE user_id = $1`,
+        [userId],
+      ).catch(() => ({ rows: [] }));
+
+      return kirimJson(res, 201, {
+        ...hasil,
+        author_name: nama.rows[0]?.author_name || userId,
+      });
     }
 
     // DELETE: menghapus komentar milik sendiri, moderator, atau admin.

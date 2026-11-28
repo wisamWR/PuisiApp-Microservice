@@ -19,3 +19,4 @@ export { jalankanMigrasi } from './migrasi.js';
 export { tulisOutbox, simpanDenganOutbox } from './outbox.js';
 export { jalankanRelayPolling, relaySatuPutaran, bersihkanOutbox } from './relay-polling.js';
 export { buatPoolBaca, galatKetersediaan } from './pool-baca.js';
+export { kirimUlangDlq, propertiKirimUlang } from './kirim-ulang-dlq.js';
