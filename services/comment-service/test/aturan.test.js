@@ -45,3 +45,21 @@ test('pengguna biasa tidak boleh menghapus komentar orang lain', () => {
     false,
   );
 });
+
+import { nomorHalaman, rapikanKomentar, HALAMAN_MAKS } from '../src/aturan.js';
+
+test('nomorHalaman: default 1, dibatasi HALAMAN_MAKS', () => {
+  assert.equal(nomorHalaman(null), 1);
+  assert.equal(nomorHalaman('abc'), 1);
+  assert.equal(nomorHalaman('-3'), 1);
+  assert.equal(nomorHalaman('2.5'), 1);
+  assert.equal(nomorHalaman('3'), 3);
+  assert.equal(nomorHalaman('99999999999999999999'), HALAMAN_MAKS);
+});
+
+test('rapikanKomentar mempertahankan < dan > serta baris baru', () => {
+  assert.equal(rapikanKomentar('  2 < 3 dan 5 > 4  '), '2 < 3 dan 5 > 4');
+  assert.equal(rapikanKomentar('aku <3 puisi ini\nbaris dua'), 'aku <3 puisi ini\nbaris dua');
+  assert.equal(rapikanKomentar('a\u0000b\u0007c'), 'abc');
+  assert.equal(rapikanKomentar(42), '');
+});

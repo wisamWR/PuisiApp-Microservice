@@ -41,10 +41,12 @@ export default function CommentSection({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [hasNextPage, setHasNextPage] = useState(false)
+  const [total, setTotal] = useState(0)
 
   function fetchComments(targetPoemId, targetPage, onDone) {
     if (!targetPoemId) {
       setComments([])
+      setTotal(0)
       setHasNextPage(false)
       setError('')
       setLoading(false)
@@ -59,10 +61,13 @@ export default function CommentSection({
       .then(({ data }) => {
         const items = Array.isArray(data?.comments) ? data.comments : []
         setComments(items)
-        setHasNextPage(items.length === PAGE_SIZE)
+        const jumlah = Number.isInteger(data?.total) ? data.total : items.length
+        setTotal(jumlah)
+        setHasNextPage(targetPage * PAGE_SIZE < jumlah)
       })
       .catch((err) => {
         setComments([])
+        setTotal(0)
         setHasNextPage(false)
         if (err?.status === 404) {
           setError('Puisi tidak tersedia atau belum dipublikasikan.')
@@ -84,6 +89,7 @@ export default function CommentSection({
       Promise.resolve().then(() => {
         if (!aktif) return
         setComments([])
+        setTotal(0)
         setHasNextPage(false)
         setError('')
         setLoading(false)
@@ -99,12 +105,15 @@ export default function CommentSection({
         if (!aktif) return
         const items = Array.isArray(data?.comments) ? data.comments : []
         setComments(items)
-        setHasNextPage(items.length === PAGE_SIZE)
+        const jumlah = Number.isInteger(data?.total) ? data.total : items.length
+        setTotal(jumlah)
+        setHasNextPage(page * PAGE_SIZE < jumlah)
         setError('')
       })
       .catch((err) => {
         if (!aktif) return
         setComments([])
+        setTotal(0)
         setHasNextPage(false)
         if (err?.status === 404) {
           setError('Puisi tidak tersedia atau belum dipublikasikan.')
@@ -233,6 +242,10 @@ export default function CommentSection({
         setNotice(err.message || 'Alasan laporan terlalu panjang.')
       } else if (err?.status === 404) {
         setNotice('Komentar sudah tidak tersedia.')
+      } else if (err?.status === 403 || err?.status === 409) {
+        setNotice(err.message)
+      } else if (err?.status === 429) {
+        setNotice('Batas permintaan tercapai. Coba lagi nanti.')
       } else if (err?.status !== 401) {
         setNotice(err?.message || 'Gagal mengirim laporan komentar.')
       }
@@ -250,7 +263,7 @@ export default function CommentSection({
         </div>
 
         <span className="comment-count">
-          {comments.length} komentar
+          {total} komentar
         </span>
       </div>
 
@@ -353,7 +366,7 @@ export default function CommentSection({
                         </button>
                       )}
 
-                      {currentUserId && (
+                      {currentUserId && comment.user_id !== currentUserId && (
                         <button
                           type="button"
                           className="comment-report"

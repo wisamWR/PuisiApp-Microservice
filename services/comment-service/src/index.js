@@ -1,4 +1,4 @@
-import { uuidValid, bolehHapusKomentar } from './aturan.js';
+import { uuidValid, bolehHapusKomentar, nomorHalaman, rapikanKomentar } from './aturan.js';
 import { lengkapiProfil } from './profil-penulis.js';
 import http from 'node:http';
 import path from 'node:path';
@@ -232,14 +232,6 @@ process.on('SIGINT', () => matikan('SIGINT'));
 // ------------------------------------------------------------------
 // API GET dan POST komentar
 
-function bersihkanHtml(teks) {
-  return teks
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]*>/g, '')
-    .trim();
-}
-
 function kirimJson(res, status, data) {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
@@ -353,10 +345,7 @@ server.on('request', async (req, res) => {
     // GET: daftar komentar.
     if (daftar && req.method === 'GET') {
       const poemId = decodeURIComponent(daftar[1]);
-      const page = Math.max(
-        1,
-        Number(url.searchParams.get('page')) || 1,
-      );
+      const page = nomorHalaman(url.searchParams.get('page'));
       const limit = 10;
       const offset = (page - 1) * limit;
 
@@ -403,9 +392,16 @@ server.on('request', async (req, res) => {
 
       for (const r of hasil.rows) delete r.tanpa_profil;
 
+      const jumlah = await pool.query(
+        `SELECT count(*)::int AS total FROM comments
+         WHERE poem_id = $1 AND deleted_at IS NULL`,
+        [poemId],
+      );
+
       return kirimJson(res, 200, {
         page,
         limit,
+        total: jumlah.rows[0].total,
         comments: hasil.rows,
       });
     }
@@ -420,9 +416,7 @@ server.on('request', async (req, res) => {
 
       const poemId = decodeURIComponent(daftar[1]);
       const body = await bacaBody(req);
-      const content = bersihkanHtml(
-        typeof body.content === 'string' ? body.content : '',
-      );
+      const content = rapikanKomentar(body.content);
 
       if (!content || content.length > 1000) {
         return kirimJson(res, 400, {
@@ -611,7 +605,7 @@ server.on('request', async (req, res) => {
 
       const hasil = await simpanDenganOutbox(pool, async (tx) => {
         const komentar = await tx.query(
-          `SELECT id, poem_id
+          `SELECT id, poem_id, user_id
            FROM comments
            WHERE id = $1 AND deleted_at IS NULL
            FOR UPDATE`,
@@ -625,6 +619,27 @@ server.on('request', async (req, res) => {
         }
 
         const data = komentar.rows[0];
+
+        if (data.user_id === userId) {
+          const error = new Error('LAPOR_SENDIRI');
+          error.statusCode = 403;
+          error.pesan = 'Tidak dapat melaporkan komentar sendiri';
+          throw error;
+        }
+
+        const tercatat = await tx.query(
+          `INSERT INTO comment_reports (comment_id, reporter_id, report_id, reported_at)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (comment_id, reporter_id) DO NOTHING`,
+          [commentId, userId, reportId, reportedAt],
+        );
+
+        if (tercatat.rowCount === 0) {
+          const error = new Error('SUDAH_DILAPORKAN');
+          error.statusCode = 409;
+          error.pesan = 'Komentar ini sudah kamu laporkan';
+          throw error;
+        }
 
         const event = buatEvent(
           'comment.reported',
@@ -680,7 +695,7 @@ server.on('request', async (req, res) => {
     };
 
     return kirimJson(res, error.statusCode || 500, {
-      error: pesanError[error.statusCode] || 'Terjadi kesalahan server',
+      error: error.pesan || pesanError[error.statusCode] || 'Terjadi kesalahan server',
     });
   }
 });
