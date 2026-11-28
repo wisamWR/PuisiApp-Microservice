@@ -137,3 +137,38 @@ test('konsumen event mengindeks tema dan menghapus saat poem.deleted', async () 
   feed = await indeks.ambilFeed('religius');
   assert.equal(feed.total, 0);
 });
+
+test('nama penulis: proyeksi event user.*, lalu profile-service untuk akun lama', async () => {
+  const redis = buatFakeRedis();
+  const diminta = [];
+  const indeks = buatIndeksTema(redis, {
+    ambilNamaProfil: async (id) => {
+      diminta.push(id);
+      return id === 'u-lama' ? 'Penyair Lama' : null;
+    },
+  });
+  const kartu = (poemId, authorId) => ({
+    poem_id: poemId,
+    title: poemId,
+    author_id: authorId,
+    status: 'published',
+    themes: ['alam'],
+    published_at: '2026-11-20T00:00:00.000Z',
+  });
+  await indeks.indeksPuisi(kartu('p-1', 'u-baru'));
+  await indeks.indeksPuisi(kartu('p-2', 'u-lama'));
+  await indeks.indeksPuisi(kartu('p-3', 'u-hilang'));
+
+  await indeks.simpanNamaPenulis('u-baru', 'Nama Daftar', { hanyaBilaKosong: true });
+  await indeks.simpanNamaPenulis('u-baru', 'Nama Baru');
+  await indeks.simpanNamaPenulis('u-baru', 'Nama Daftar', { hanyaBilaKosong: true });
+
+  const { items } = await indeks.ambilFeed('alam');
+  const nama = Object.fromEntries(items.map((i) => [i.poem_id, i.author_name]));
+  assert.deepEqual(nama, { 'p-1': 'Nama Baru', 'p-2': 'Penyair Lama', 'p-3': 'Penyair PuisiApp' });
+  assert.equal(diminta.includes('u-baru'), false);
+
+  diminta.length = 0;
+  await indeks.ambilFeed('alam');
+  assert.equal(diminta.includes('u-lama'), false, 'nama dari profile-service disimpan di Redis');
+});

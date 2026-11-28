@@ -198,6 +198,25 @@ docker compose run --rm --no-deps -e DATABASE_URL=postgres://<user>:<pass>@postg
 
 Isi `RELAY_SEJAK`: Debezium tidak menghapus baris outbox, jadi tanpa batas waktu seluruh riwayat outbox diterbitkan ulang (aman karena idempoten, tetapi membanjiri queue).
 
+## Upgrade dari volume lama (tanpa `down -v`)
+
+Skrip di `infra/postgres/init` hanya jalan saat volume `pg-data` masih kosong. Untuk volume
+yang dibuat sebelum 27 November 2026 (laptop anggota, EC2 yang tidak direset), setelah
+`git pull` dan `docker compose up -d --build`:
+
+1. Tambahkan `REPLICATION_DB_PASS` ke `.env` (lihat `.env.example`), lalu recreate `postgres`.
+2. Siapkan role, slot, dan izin replikasi (idempoten), lalu nyalakan replika:
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose exec -T postgres sh -s < infra/postgres/migrasi/2026-11-27-replikasi.sh
+```
+
+```bash
+docker compose up -d postgres-replica
+```
+
+3. Kirim ulang event yang sempat gagal di comment-service (bagian berikut), dengan `ANTREAN=q.comment-service`.
+
 ## Kirim ulang DLQ
 
 Pesan yang gagal 3 kali (atau `GalatPermanen`) menumpuk di `q.<layanan>.dlq` dan tidak

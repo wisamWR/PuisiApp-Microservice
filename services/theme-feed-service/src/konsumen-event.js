@@ -8,6 +8,8 @@ export const EVENT_DIKONSUMSI = [
   'poem.deleted',
   'poem.themes.extracted',
   'poem.score.updated',
+  'user.registered',
+  'user.profile.updated',
 ];
 
 const STATUS_NONAKTIF = new Set(['hidden', 'deleted']);
@@ -40,6 +42,17 @@ export async function mulaiKonsumenThemeFeed({
     async handler(event) {
       const tipe = event.event_type;
       const payload = event.payload || {};
+
+      // Proyeksi nama penulis untuk kartu feed (event poem.* tidak membawa nama).
+      if (tipe === 'user.registered' || tipe === 'user.profile.updated') {
+        const userId = String(event.aggregate_id || payload.id || '');
+        const nama = payload.display_name || (tipe === 'user.registered' ? payload.username : null);
+        await indeksTema.simpanNamaPenulis(userId, nama, {
+          // user.registered selalu event pertama: jangan menimpa nama yang lebih baru.
+          hanyaBilaKosong: tipe === 'user.registered',
+        });
+        return;
+      }
       const poemId = String(payload.poem_id || event.aggregate_id || '');
       if (!poemId) return;
 

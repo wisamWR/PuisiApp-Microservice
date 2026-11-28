@@ -7,14 +7,16 @@ export const EVENT_PROFIL = 'user.profile.updated';
 
 /** Konsumen user.registered: buat profil awal. Idempoten (ON CONFLICT DO NOTHING). */
 export async function buatProfilAwal(event, { tx }) {
-  // Kontrak user.registered hanya memuat username dan email; id dari aggregate_id.
-  // Nama tampil awal = username (bisa diubah pengguna lewat PUT /api/profiles/me).
+  // id dari aggregate_id. Nama tampil awal = display_name dari formulir daftar;
+  // event lama tanpa display_name memakai username. Bisa diubah lewat PUT /api/profiles/me.
   const p = event.payload;
+  const namaTampil =
+    typeof p.display_name === 'string' && p.display_name.trim() ? p.display_name.trim() : p.username;
   await tx.query(
     `INSERT INTO profiles (id, username, display_name, bio)
-     VALUES ($1, $2, $2, '')
+     VALUES ($1, $2, $3, '')
      ON CONFLICT (id) DO NOTHING`,
-    [event.aggregate_id, p.username],
+    [event.aggregate_id, p.username, namaTampil],
   );
 }
 
