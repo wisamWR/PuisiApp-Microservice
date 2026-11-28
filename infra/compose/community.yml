@@ -12,6 +12,8 @@ services:
       REDIS_HOST: ${REDIS_HOST}
       REDIS_PORT: ${REDIS_PORT}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Nama penulis akun lama diambil dari GET /api/profiles/{id} (lihat src/profil-penulis.js).
+      PROFILE_HOST: ${PROFILE_HOST:-profile-service:8080}
     networks: [app, data]
     depends_on:
       postgres:
