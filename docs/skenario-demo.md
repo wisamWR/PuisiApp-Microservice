@@ -1,54 +1,185 @@
-# Skenario demo PuisiApp (fitur yang sudah di main)
+# Skenario demo PuisiApp
 
-Demo sederhana sekitar 10 menit untuk fitur yang sudah masuk `main` dan sudah diuji lokal:
-akun (k1), penulisan dan status (k2), mood (k5), keaslian (k7), dan suara (k9).
+Demo lengkap sekitar 20 menit, ditambah 5 menit opsional untuk keandalan sistem. Mencakup semua fitur
+yang sudah masuk `main`: akun (k1), penulisan (k2), pencarian (k3), komentar (k4), mood (k5),
+tema (k6), keaslian dan authorship (k7), serta suara (k9). Moderasi (k8) tidak dilanjutkan.
+
+Semua langkah di bawah sudah dicoba end-to-end di stack lokal (profil `lengkap`) pada 29 November 2026.
 
 ## 1. Persiapan (sekitar 30 menit sebelum demo)
 
-Ikuti [jalankan-lokal.md](jalankan-lokal.md) sampai `.env` siap, lalu jalankan dengan profil
-`lengkap` supaya notifikasi ikut menyala:
+### 1.1 Jalankan stack
+
+`.env` harus dibuat dari `.env.example` (lihat [jalankan-lokal.md](jalankan-lokal.md)). `.env` lama
+yang masih memakai `AUTH_HOST=127.0.0.1:8099` (auth stub) membuat semua endpoint login gagal 500.
 
 ```powershell
 git pull
+```
+
+```powershell
 docker compose --profile lengkap up -d --build
+```
+
+```powershell
 docker compose ps
 ```
 
-Semua container harus `healthy` (sekitar 37), kecuali `rabbitmq-topologi` yang `Exited (0)`.
+Semua container `healthy`, kecuali `rabbitmq-topologi` yang `Exited (0)`. `authorship-query-service`
+tidak punya healthcheck (cukup `Up`). Bila volume lama dipakai (tanpa `down -v`), jalankan dulu
+langkah "Upgrade dari volume lama" di [runbook.md](runbook.md).
 
-Isi data demo (5 akun `penyair01` sampai `penyair05`, 50 puisi, 10 per emosi). Nama jaringan
+### 1.2 Data demo
+
+5 akun `penyair01`–`penyair05` (sandi `SeedPuisi2026_01`–`_05`) dan 50 puisi. Jaringan
 `<COMPOSE_PROJECT_NAME>_app`, bawaan `puisiapp_app`:
 
 ```powershell
 docker run --rm --network puisiapp_app -v ${PWD}:/app -w /app node:22-alpine node tools/seed/index.js
 ```
 
-Tunggu sekitar 1 menit sampai semua puisi diproses. Kata sandi akun seed ada di
-`tools/seed-data/accounts.json` (contoh `penyair01` / `SeedPuisi2026_01`).
+Jadikan `penyair05` admin (untuk bagian H):
 
-Siapkan dua jendela browser:
-- Jendela biasa: masuk sebagai `penyair01`
-- Jendela private/incognito: untuk akun baru (pembaca)
+```powershell
+docker compose exec register-service node scripts/seed-admin.js penyair05
+```
 
-Buka juga RabbitMQ UI http://localhost:15672 di tab lain (opsional, untuk menunjukkan event).
+Tunggu sekitar 1 menit sampai semua puisi seed terbit. Cek cepat: Beranda → Sedih → Mulai Membaca
+menampilkan feed.
 
-## 2. Skenario
+### 1.3 Jendela yang disiapkan
 
-| No | Langkah | Yang ditunjukkan | Fitur |
+| Jendela | Isi |
+| --- | --- |
+| **A** (private/incognito) | http://localhost:8080, belum masuk. Dipakai untuk akun baru |
+| **B** (biasa) | http://localhost:8080, masuk sebagai `penyair01` |
+| **C** (biasa, tab lain) | Mailpit http://localhost:8025 |
+| **D** (opsional) | RabbitMQ http://localhost:15672, tab **Queues** |
+
+Siapkan juga teks puisi di bagian 4 untuk ditempel.
+
+## 2. Pembagian penyaji (saran)
+
+| Bagian | Kelompok | Penyaji |
+| --- | --- | --- |
+| A. Akun | k1 | Azka |
+| B. Mood dan suara | k5, k9 | Sabila, Raffa |
+| C. Menulis sampai terbit | k2, k5, k6, k7 | Wisam |
+| D. Keaslian dan jiplakan | k7 | Raffa |
+| E. Komunitas | k4, k9 | Zoya |
+| F. Jelajah tema, cari, simpan | k6, k3 | Sabila, Azka |
+| G. Revisi | k2, k7 | Wisam |
+| H. Admin | k1 | Azka |
+| I. Keandalan (opsional) | infra | Wisam |
+
+## 3. Skenario
+
+### A. Akun (k1), ±3 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
 | --- | --- | --- | --- |
-| 1 | Jendela private: buka http://localhost:8080, **Daftar** akun baru, lalu **Masuk** | Registrasi dan login (JWT di cookie httpOnly); reload halaman, sesi tetap ada | k1 |
-| 2 | Pilih suasana hati **Sedih**, mode **Senada**, buka **Mood Feed** | Feed berisi puisi bernuansa sedih, diurutkan menurut skor emosi; dibaca dari Redis | k5 |
-| 3 | Ganti mode ke **Menghibur** | Puisi senang/cinta muncul untuk menghibur pembaca yang sedih | k5 |
-| 4 | Pada salah satu kartu, tekan **naik** (upvote), lalu ubah menjadi turun | Skor berubah langsung; satu suara per pengguna per puisi | k9 |
-| 5 | Jendela `penyair01`: **Tulis Puisi**, isi judul dan isi (pakai teks 8 larik di bawah), pilih bait kutipan dan template | Pratinjau gambar kutipan berubah saat bait/template diganti; draf tersimpan otomatis | k2 |
-| 6 | **Kirim puisi** | Langsung diterima (202) lalu status pemrosesan bergerak sendiri (SSE): analisis emosi, gambar kutipan, pemeriksaan keaslian selesai, puisi terbit | k2, k5, k7 |
-| 7 | Gulir ke bawah di halaman puisi | Analisis emosi per larik dan nuansa utama | k5 |
-| 8 | Klik ikon lonceng / **Notifikasi**, lalu **Puisi Saya** | Notifikasi "sudah terbit"; daftar puisi sendiri per status | k2 |
-| 9 | Jendela private (pembaca): **Tulis Puisi**, salin persis puisi dari langkah 5 dengan judul lain, kirim | Pemeriksaan keaslian menemukan kemiripan 100%: puisi **ditahan**, tidak terbit | k7, k2 |
-| 10 | Masih di akun pembaca: buka **Notifikasi** dan **Puisi Saya** (filter Ditahan) | Notifikasi "ditahan" beserta alasan skor kemiripan | k2 |
-| 11 | Jendela `penyair01`: coba vote puisi sendiri | Ditolak: tidak boleh memberi suara pada karya sendiri | k9 |
+| A1 | A | **Daftar** dengan data salah (username `a`, email `salah`, sandi `123`) | Validasi per kolom |
+| A2 | A | Daftar dengan benar, mis. `pembaca_demo` / `pembaca_demo@contoh.id` / nama tampil `Pembaca Demo` / `RahasiaDemo123` | 201, diarahkan ke Masuk |
+| A3 | C | Buka email **Verifikasi Alamat Email**, klik tautannya | Email terverifikasi (email-worker lewat event `user.registered`) |
+| A4 | A | **Masuk**, lalu reload halaman | Sesi tetap ada (JWT di cookie httpOnly, refresh token) |
+| A5 | A | Buka **Profil** | Nama tampil "Pembaca Demo"; bisa ubah bio |
 
-Teks untuk langkah 5 dan 9:
+Poin arsitektur: register-service menulis akun dan event ke outbox dalam satu transaksi; profile-service,
+email-worker, dan layanan lain membangun datanya sendiri dari event `user.registered`.
+
+### B. Mood dan suara (k5, k9), ±2 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| B1 | A | Beranda: pilih **Sedih**, mode **Senada**, **Mulai Membaca** | Feed puisi sedih urut skor emosi, dengan nama penulis (dibaca dari Redis) |
+| B2 | A | Ganti mode ke **Menghibur** | Puisi senang/cinta muncul |
+| B3 | A | Buka satu puisi, tekan **naik**, lalu **turun**, lalu tekan lagi | Skor 1 → -1 → 0; satu suara per pengguna |
+
+### C. Menulis sampai terbit (k2, k5, k6, k7), ±4 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| C1 | B | **Tulis Puisi**, judul `Payung Merah Jambu`, tempel **Teks 1** | Draf tersimpan otomatis (reload, isi tetap ada) |
+| C2 | B | Pilih bait kutipan dan template, ganti template | Pratinjau gambar kutipan berubah |
+| C3 | B | **Kirim** | 202 lalu langsung ke halaman puisi. Status bergerak sendiri lewat SSE: Analisis emosi, Tema, Kata kunci, Gambar, Keaslian, Jejak keaslian → **Terbit** (±2–5 detik) |
+| C4 | B | Gulir halaman puisi | Gambar kutipan, tema, kata kunci, nuansa utama, kartu emosi per larik berisi teks lariknya |
+| C5 | B | Bagian **Riwayat & Bukti Waktu Authorship** → **Unduh Sertifikat PDF** | Rantai hash SHA-256 versi 1, PDF terunduh (hanya tampil untuk pemilik) |
+| C6 | B | **Notifikasi** (lonceng) lalu **Puisi Saya** | "Analisis puisimu selesai", "Puisimu sudah terbit"; label Terbit + tingkat keaslian Orisinal |
+
+Poin arsitektur, diucapkan sambil menunggu C3:
+- Pengajuan hanya menulis ke database dan outbox dalam satu transaksi, lalu membalas 202. Debezium
+  membaca outbox dan menerbitkan event ke RabbitMQ (transactional outbox).
+- Worker Python berjalan paralel: emotion, theme, keyword, image-render, fingerprint, similarity.
+  publication-service menunggu skor kemiripan sebelum menerbitkan.
+- Status di layar dikirim lewat SSE dari processing-tracker (Redis pub/sub), tanpa polling.
+- Jendela D: antrean per layanan (`q.publication`, `q.similarity-worker`, ...), masing-masing
+  dengan retry dan DLQ sendiri.
+
+### D. Keaslian dan jiplakan (k7), ±2 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| D1 | A | **Tulis Puisi**, judul lain (mis. `Hujan Kota`), tempel **Teks 1** persis, **Kirim** | Status berhenti di **Ditahan**, tidak terbit |
+| D2 | A | **Notifikasi**, lalu **Puisi Saya** filter **Ditahan** | "Puisimu ditahan sementara" dengan alasan skor kemiripan 1 |
+| D3 | B | Buka tautan puisi D1 (salin dari jendela A) | Tidak bisa dibuka akun lain |
+| D4 | A | **Hapus** puisi yang ditahan | Hilang dari daftar |
+
+Catatan: jangan memakai puisi seed untuk D1. Hampir semuanya pendek (< 15 shingle), dan sesuai
+rancangan k7 puisi sependek itu paling tinggi dinilai MIRIP dan tidak pernah ditahan otomatis.
+Jelaskan aturan ini bila ditanya: mencegah salah tahan pada puisi sangat pendek.
+
+### E. Komunitas (k4, k9), ±3 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| E1 | A | Buka puisi `Payung Merah Jambu` milik `penyair01`, tulis komentar, **Kirim komentar** | Komentar muncul dengan nama "Pembaca Demo"; penghitung total bertambah |
+| E2 | A | Tulis komentar berisi `aku <3 puisi ini` | Teks tampil apa adanya (tidak dibuang, tetap aman) |
+| E3 | B | Pada komentar Pembaca Demo, **Laporkan**, isi alasan | "Laporan berhasil dikirim"; melapor lagi → "sudah kamu laporkan"; tombol tidak ada di komentar sendiri |
+| E4 | A | **Hapus** komentar sendiri | Komentar hilang; komentar orang lain tidak punya tombol Hapus |
+| E5 | B | Coba vote puisi sendiri | Ditolak: penulis tidak dapat memberi suara pada puisinya sendiri |
+
+Poin: kirim komentar dibatasi 10 per menit per pengguna di gateway (balasan 429 JSON). Nama penulis
+komentar adalah proyeksi lokal dari event `user.*`, bukan panggilan ke layanan profil.
+
+### F. Jelajah tema, cari, simpan (k6, k3), ±2 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| F1 | A | **Jelajah Tema**, pilih **Rindu** | Jumlah puisi per tema, daftar puisi bertema rindu dengan nama penulis |
+| F2 | A | **Pencarian** `hujan`, tab **Puisi** lalu **Penulis** | Hasil relevan dari judul/isi; penulis berdasarkan nama |
+| F3 | A | Pada satu puisi, **☆ Simpan**, buka **Simpanan**, lalu batalkan | Muncul lalu hilang dari Simpanan |
+| F4 | A | **Bagikan**, buka tautan `/p/<id>` di jendela private baru | Halaman bagikan publik tanpa login |
+
+### G. Revisi (k2, k7), ±1 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| G1 | B | Puisi `Payung Merah Jambu` → **Edit**, ubah judul, kirim | Diproses ulang dan terbit lagi sebagai versi 2 |
+| G2 | B | Bagian Authorship | Riwayat 2 versi; previous hash versi 2 = chain hash versi 1 |
+| G3 | A | Buka `/poems/<id>/edit` puisi milik `penyair01` | Ditolak: hanya pemilik yang dapat merevisi |
+
+### H. Admin (k1), ±1 menit
+
+| No | Jendela | Langkah | Yang ditunjukkan |
+| --- | --- | --- | --- |
+| H1 | B | Keluar, masuk sebagai `penyair05` → **/admin/users**, cari `pembaca` | Daftar akun |
+| H2 | B | Ubah peran `pembaca_demo` menjadi **moderator** | Berhasil |
+| H3 | A | Keluar lalu masuk lagi | Peran moderator: bisa menghapus komentar orang lain |
+
+Peran baru berlaku setelah masuk ulang (token lama menyimpan peran lama). Ucapkan ini sebagai
+perilaku yang disengaja di H3, jangan reload saja.
+
+### I. Keandalan (opsional, ±5 menit)
+
+| No | Langkah | Yang ditunjukkan |
+| --- | --- | --- |
+| I1 | `docker compose stop emotion-worker`, lalu kirim puisi baru dari jendela B | Puisi tertahan di langkah Analisis emosi; di jendela D `q.emotion-worker` menumpuk |
+| I2 | `docker compose start emotion-worker` | Antrean terkuras, puisi lanjut sampai terbit; tidak ada event yang hilang |
+| I3 | Jelaskan failover PostgreSQL (`bash infra/postgres/failover.sh`, hasil uji 23 detik, `docs/reliability/hasil-uji-database.md`) | Jangan dijalankan saat demo kecuali sudah dilatih |
+
+## 4. Teks puisi
+
+**Teks 1** (C1 dan D1, 8 larik):
 
 ```
 Di bawah langit kota yang kelabu
@@ -62,38 +193,32 @@ Kini hanya bayang yang tertinggal
 Di antara deru kendaraan yang berlalu
 ```
 
-Jangan memakai puisi seed untuk langkah 9: hampir semuanya pendek (< 15 shingle) dan,
-sesuai rancangan k7, puisi sependek itu paling tinggi dinilai MIRIP dan tidak pernah
-ditahan otomatis.
+## 5. Hal yang perlu diketahui saat demo
 
-## 3. Poin penjelasan arsitektur (sambil menunggu langkah 6)
+- Detail puisi dan daftar komentar wajib login; hanya halaman bagikan `/p/<id>` yang publik.
+- Halaman **Moderasi** masih sementara (k8 tidak dilanjutkan): puisi Ditahan dan laporan komentar
+  belum bisa diputuskan dari UI. Jangan dibuka.
+- Dalam satu menit, tiap pengguna maksimal 10 komentar; jangan menguji batas ini saat demo.
+- Bila emosi dominan di kartu feed dan di halaman puisi berbeda, itu karena skor seri; lewati saja.
+- Bila ada layanan yang mati di tengah demo: `docker compose up -d <layanan>`; event yang tertunda
+  diproses setelah layanan hidup lagi.
 
-- Pengajuan puisi hanya menulis ke database dan outbox dalam satu transaksi, lalu membalas 202.
-  Debezium membaca outbox dan menerbitkan event ke RabbitMQ (transactional outbox).
-- Worker berjalan terpisah dan paralel: emotion-worker, image-render-worker, fingerprint-worker,
-  similarity-worker. publication-service menunggu skor kemiripan sebelum menerbitkan.
-- Status di layar dikirim lewat SSE dari processing-tracker (Redis pub/sub), tanpa polling.
-- Di RabbitMQ UI tab **Queues**, terlihat antrean per layanan (`q.publication`, `q.similarity-worker`, ...).
-
-## 4. Hal yang perlu diketahui saat demo
-
-- Sesi yang tetap ada setelah reload (langkah 1) dan nama penulis di kartu feed butuh perbaikan
-  dari branch `perbaikan-uji-lokal`. Pastikan PR-nya sudah di-merge sebelum demo.
-
-- Status pemrosesan berhenti di **50%** dan label "Sedang diproses" tetap tampil walau puisi sudah
-  terbit. Tiga langkah (Tema, Kata kunci, Jejak keaslian) milik k6 dan T7.4 belum masuk main.
-  Jelaskan sebagai fitur tahap berikutnya.
-- Bagian bawah halaman puisi menampilkan "Larik ke-1" dan seterusnya, bukan teks lariknya.
-- Menu Beranda, Jelajah Tema, Pencarian, dan Moderasi masih halaman sementara; jangan dibuka.
-- Puisi yang ditahan belum bisa diputuskan dari UI (moderasi k8 belum ada).
-- Verifikasi email dan lupa kata sandi (T1.6) belum masuk main.
-
-## 5. Mengulang demo dari awal
+## 6. Mengulang demo dari awal
 
 ```powershell
 docker compose --profile lengkap down -v
+```
+
+```powershell
 docker compose --profile lengkap up -d
+```
+
+```powershell
 docker run --rm --network puisiapp_app -v ${PWD}:/app -w /app node:22-alpine node tools/seed/index.js
+```
+
+```powershell
+docker compose exec register-service node scripts/seed-admin.js penyair05
 ```
 
 `tools/seed-data/state.json` boleh dihapus setelah `down -v` karena isinya ID puisi lama.
