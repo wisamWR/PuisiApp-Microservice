@@ -119,7 +119,7 @@ services:
   nginx-exporter:
     image: nginx/nginx-prometheus-exporter:1.3.0
     command:
-      - "--nginx.scrape-uri=http://api-gateway/stub_status"
+      - "--nginx.scrape-uri=http://gateway-1/stub_status"
     networks: [obs, app]
     restart: unless-stopped
 

@@ -222,7 +222,10 @@ services:
       - ./nginx/routes:/etc/nginx/routes:ro
       - ./nginx/common:/etc/nginx/common:ro
       - ./nginx/templates:/etc/nginx/templates:ro
-    networks: [edge, app]
+    networks:
+      edge: {}
+      app:
+        aliases: [api-gateway]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
       interval: 5s
@@ -241,8 +244,8 @@ services:
       - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     networks: [edge]
     depends_on:
-      gateway-1: { condition: service_healthy }
-      gateway-2: { condition: service_healthy }
+      gateway-1: { condition: service_started }
+      gateway-2: { condition: service_started }
 
 networks:
   edge: {}

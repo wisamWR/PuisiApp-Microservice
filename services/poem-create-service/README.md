@@ -3,7 +3,7 @@
 T2.1, kelompok 2 Penulisan puisi. Menerima pengajuan puisi baru, memvalidasi, menyimpan puisi versi 1 dan event `poem.submitted` dalam satu transaksi (Transactional Outbox), lalu langsung membalas `202 Accepted`.
 
 ```txt
-klien -> api-gateway (auth_request, X-User-Id) -> poem-create-service
+klien -> load-balancer gateway-1 gateway-2 (auth_request, X-User-Id) -> poem-create-service
            -> submission_db: INSERT submission + INSERT outbox (satu transaksi) -> 202
 outbox-relay-submission (Debezium) -> outbox.relay -> poem.events (poem.submitted)
 ```
@@ -64,7 +64,7 @@ Endpoint operasional: `/health`, `/health/live`, `/health/ready` (cek basis data
 ## Menjalankan dan menguji
 
 ```bash
-docker compose up -d --build api-gateway poem-create-service outbox-relay-submission
+docker compose up -d --build load-balancer gateway-1 gateway-2 poem-create-service outbox-relay-submission
 ```
 
 ```bash

@@ -21,7 +21,7 @@ npm run dev
 
 Buka alamat yang ditampilkan Vite, biasanya http://localhost:5173.
 
-Request `/api/*` diteruskan (proxy Vite) ke API gateway di `http://localhost:8080`, jadi nyalakan gateway dulu (`docker compose up -d api-gateway` dari root repositori). Alamat lain bisa diatur lewat `VITE_API_PROXY`, misalnya `VITE_API_PROXY=http://localhost:4010 npm run dev` untuk mock server Prism.
+Request `/api/*` diteruskan (proxy Vite) ke API gateway di `http://localhost:8080`, jadi nyalakan gateway dulu (`docker compose up -d load-balancer gateway-1 gateway-2` dari root repositori). Alamat lain bisa diatur lewat `VITE_API_PROXY`, misalnya `VITE_API_PROXY=http://localhost:4010 npm run dev` untuk mock server Prism.
 
 ## 3. Menjalankan melalui Docker
 
@@ -29,7 +29,7 @@ Dari root repositori (memakai `COMPOSE_FILE` di `.env`):
 
 ```bash
 docker compose build frontend
-docker compose up -d api-gateway frontend
+docker compose up -d load-balancer gateway-1 gateway-2 frontend
 ```
 
 Container frontend tidak memetakan port ke host. Aplikasi diakses melalui API Gateway (rute `/` diteruskan ke `FRONTEND_HOST`):
