@@ -51,7 +51,7 @@ Tiga template di [assets/templates](assets/templates): `latar1` Malam Hujan, `la
 ## Menjalankan dan menguji
 
 ```bash
-docker compose up -d --build api-gateway image-preview-service image-render-worker poem-create-service outbox-relay-submission
+docker compose up -d --build load-balancer gateway-1 gateway-2 image-preview-service image-render-worker poem-create-service outbox-relay-submission
 ```
 
 ```bash
