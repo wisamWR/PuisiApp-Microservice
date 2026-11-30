@@ -70,7 +70,8 @@ export default function CommentSection({
         setTotal(0)
         setHasNextPage(false)
         if (err?.status === 404) {
-          setError('Puisi tidak tersedia atau belum dipublikasikan.')
+          // Puisi tidak ada/belum terbit: halaman detail sudah memberi tahu, tidak perlu kotak galat.
+          setError('')
         } else if (err?.status === 429) {
           setError('Terlalu banyak permintaan. Silakan coba lagi sebentar.')
         } else {
@@ -116,7 +117,8 @@ export default function CommentSection({
         setTotal(0)
         setHasNextPage(false)
         if (err?.status === 404) {
-          setError('Puisi tidak tersedia atau belum dipublikasikan.')
+          // Puisi tidak ada/belum terbit: halaman detail sudah memberi tahu, tidak perlu kotak galat.
+          setError('')
         } else if (err?.status === 429) {
           setError('Terlalu banyak permintaan. Silakan coba lagi sebentar.')
         } else {
@@ -131,11 +133,6 @@ export default function CommentSection({
       aktif = false
     }
   }, [poemId, page])
-
-  function handleRetry() {
-    setLoading(true)
-    fetchComments(poemId, page)
-  }
 
   function handleChangePage(nextPage) {
     setLoading(true)
@@ -305,9 +302,6 @@ export default function CommentSection({
       {error && (
         <div className="comment-error" role="alert">
           <p>{error}</p>
-          <Button variant="outline" onClick={handleRetry}>
-            Coba lagi
-          </Button>
         </div>
       )}
 
