@@ -546,3 +546,6 @@
 .simpan-bagikan { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .simpan-bagikan .button { font-size: 12px; padding: 6px 12px; }
 .simpan-tombol.aktif { background: #f6efe6; border-color: #c9a27a; }
+
+.poem-gambar-kutipan { margin: 16px 0; }
+.poem-gambar-kutipan img { max-width: 100%; height: auto; border-radius: 12px; }
