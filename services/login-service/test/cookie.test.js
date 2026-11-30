@@ -17,3 +17,11 @@ test('cookie refresh hanya untuk /api/auth dan berumur 7 hari', () => {
     assert.ok(c.includes(atribut), `kurang ${atribut}`);
   }
 });
+
+test('COOKIE_SECURE=false menghapus atribut Secure, nilai lain tetap Secure', async () => {
+  const { atributSecure } = await import('../src/cookie.js');
+  assert.equal(atributSecure({ COOKIE_SECURE: 'false' }), '');
+  assert.equal(atributSecure({ COOKIE_SECURE: 'FALSE ' }), '');
+  assert.equal(atributSecure({}), ' Secure;');
+  assert.equal(atributSecure({ COOKIE_SECURE: 'true' }), ' Secure;');
+});

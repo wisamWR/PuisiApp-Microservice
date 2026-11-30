@@ -21,16 +21,19 @@ await redis.connect();
 const penyimpan = buatPenyimpanRefresh(redis);
 const daftarCabut = buatDaftarCabut(redis);
 
+// Atribut Secure aktif kecuali COOKIE_SECURE=false (T10.4: EC2 lewat HTTP tanpa TLS).
+const SECURE = String(process.env.COOKIE_SECURE ?? '').trim().toLowerCase() === 'false' ? '' : ' Secure;';
+
 function cookieRefresh(token) {
-  return `refresh_token=${encodeURIComponent(token)}; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=${MASA_REFRESH_DETIK}`;
+  return `refresh_token=${encodeURIComponent(token)}; Path=/api/auth; HttpOnly;${SECURE} SameSite=Lax; Max-Age=${MASA_REFRESH_DETIK}`;
 }
 function cookieAkses(token) {
-  return `access_token=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=900`;
+  return `access_token=${encodeURIComponent(token)}; Path=/; HttpOnly;${SECURE} SameSite=Lax; Max-Age=900`;
 }
 function cookieHapus() {
   return [
-    'access_token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
-    'refresh_token=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
+    `access_token=; Path=/; HttpOnly;${SECURE} SameSite=Lax; Max-Age=0`,
+    `refresh_token=; Path=/api/auth; HttpOnly;${SECURE} SameSite=Lax; Max-Age=0`,
   ];
 }
 const PORT = Number(process.env.PORT) || 8080;

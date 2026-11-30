@@ -1,0 +1,164 @@
+# Override deploy EC2 (T10.4): aplikasi lengkap di satu instans t3.large.
+#
+# Dipakai bersama compose induk lewat .env yang dibuat infra/siapkan-env-ec2.sh:
+#   COMPOSE_FILE=infra/docker-compose.yml:infra/docker-compose.ec2.yml
+#   COMPOSE_PROFILES=lengkap
+#
+# Perbedaan dengan lokal:
+#   - semua layanan buatan tim memakai image GHCR (tidak ada build di EC2):
+#     ${REGISTRY}/puisiapp-<paket>:${IMAGE_TAG}. Rollback: IMAGE_TAG=sha-<commit>;
+#   - MinIO dimatikan, gambar disimpan di Amazon S3 asli;
+#   - token-service 2 replika (TOKEN_REPLIKA), status-stream-service 2 replika
+#     (STATUS_STREAM_REPLIKA, dari compose induk);
+#   - cookie sesi tanpa Secure bila COOKIE_SECURE=false (akses HTTP tanpa TLS);
+#   - UI RabbitMQ dan Mailpit hanya di 127.0.0.1, dibuka lewat tunnel SSH.
+#     Port publik hanya 80 (load-balancer) dan 22 (SSH).
+#
+# Jalankan dari root repositori:
+#   docker compose pull && docker compose up -d --no-build
+
+services:
+  # MinIO tidak dipakai di EC2. Profil ini tidak pernah diaktifkan.
+  minio:
+    profiles: [nonaktif-di-ec2]
+
+  mailpit:
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks: [app, admin]
+
+  # ------------------------------------------------------------ Infrastruktur
+  rabbitmq:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-rabbitmq:${IMAGE_TAG:-main}
+    build: !reset null
+    # UI manajemen hanya di 127.0.0.1 EC2; dibuka lewat tunnel SSH (lihat panduan T10.4).
+    ports:
+      - "127.0.0.1:15672:15672"
+    networks: [app, data, admin]
+  rabbitmq-topologi:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-node-tools:${IMAGE_TAG:-main}
+    build: !reset null
+
+  # ------------------------------------------------------------ Frontend
+  frontend:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-frontend:${IMAGE_TAG:-main}
+    build: !reset null
+
+  # ------------------------------------------------------------ Identity (k1)
+  register-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-register-service:${IMAGE_TAG:-main}
+    build: !reset null
+  login-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-login-service:${IMAGE_TAG:-main}
+    build: !reset null
+    environment:
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  token-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-token-service:${IMAGE_TAG:-main}
+    build: !reset null
+    environment:
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    # Dua replika berbagi kunci JWT dari .env, jadi token dari replika mana pun valid.
+    deploy:
+      replicas: ${TOKEN_REPLIKA:-2}
+  account-recovery-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-account-recovery-service:${IMAGE_TAG:-main}
+    build: !reset null
+  email-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-email-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  profile-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-profile-service:${IMAGE_TAG:-main}
+    build: !reset null
+
+  # ------------------------------------------------------------ Penulisan (k2)
+  poem-create-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-poem-create-service:${IMAGE_TAG:-main}
+    build: !reset null
+  poem-edit-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-poem-edit-service:${IMAGE_TAG:-main}
+    build: !reset null
+  poem-delete-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-poem-delete-service:${IMAGE_TAG:-main}
+    build: !reset null
+  publication-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-publication-service:${IMAGE_TAG:-main}
+    build: !reset null
+  poem-query-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-poem-query-service:${IMAGE_TAG:-main}
+    build: !reset null
+  notification-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-notification-service:${IMAGE_TAG:-main}
+    build: !reset null
+  processing-tracker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-processing-status:${IMAGE_TAG:-main}
+    build: !reset null
+  status-stream-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-processing-status:${IMAGE_TAG:-main}
+    build: !reset null
+  image-preview-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-image-service:${IMAGE_TAG:-main}
+    build: !reset null
+  image-render-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-image-service:${IMAGE_TAG:-main}
+    build: !reset null
+    # MinIO tidak berjalan di EC2; gambar ditulis ke Amazon S3 (kredensial dari LabRole).
+    depends_on: !override
+      rabbitmq: { condition: service_healthy }
+      image-preview-service: { condition: service_started }
+
+  # ------------------------------------------------------------ Analisis (k5, k6, k7)
+  emotion-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-emotion-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  keyword-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-keyword-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  mood-feed:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-mood-feed-service:${IMAGE_TAG:-main}
+    build: !reset null
+  theme-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-theme-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  theme-feed:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-theme-feed-service:${IMAGE_TAG:-main}
+    build: !reset null
+  fingerprint-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-fingerprint-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  similarity-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-similarity-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  authorship-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-authorship-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  authorship-query-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-authorship-query-service:${IMAGE_TAG:-main}
+    build: !reset null
+
+  # ------------------------------------------------------------ Komunitas (k3, k4)
+  comment-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-comment-service:${IMAGE_TAG:-main}
+    build: !reset null
+  search-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-search-service:${IMAGE_TAG:-main}
+    build: !reset null
+  bookmark-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-bookmark-service:${IMAGE_TAG:-main}
+    build: !reset null
+
+  # ------------------------------------------------------------ Suara (k9)
+  vote-service:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-vote-service:${IMAGE_TAG:-main}
+    build: !reset null
+  vote-persist-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-vote-persist-worker:${IMAGE_TAG:-main}
+    build: !reset null
+  ranking-worker:
+    image: ${REGISTRY:-ghcr.io/wisamwr}/puisiapp-ranking-worker:${IMAGE_TAG:-main}
+    build: !reset null
+
+networks:
+  # Jaringan non-internal khusus publikasi port 127.0.0.1 (UI RabbitMQ dan Mailpit).
+  # Jaringan app dan data tetap internal.
+  admin: {}
