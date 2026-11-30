@@ -1,0 +1,23 @@
+# Override deploy TERDISTRIBUSI (T10.4/T10.7): aplikasi dibagi ke 5 instans t3.small.
+#
+# Learner Lab hanya mengizinkan t2.micro, t3.nano, t3.micro, dan t3.small (maks. 2 GB RAM),
+# sehingga 51 service tidak muat di satu instans. Jaringan app dan data diganti overlay
+# Docker Swarm (attachable), jadi container di instans berbeda tetap saling memanggil
+# dengan nama service yang sama (postgres, rabbitmq, token-service, ...). Kode dan
+# alamat di .env tidak berubah.
+#
+# Dipakai sesudah override EC2:
+#   COMPOSE_FILE=infra/docker-compose.yml:infra/docker-compose.ec2.yml:infra/docker-compose.multi.yml
+# Overlay dibuat oleh infra/multi/swarm.sh init. Service yang dijalankan tiap instans
+# ditentukan infra/multi/jalankan.sh <peran>.
+#
+# edge, egress, dan admin tetap bridge lokal: load-balancer + gateway berada di instans
+# yang sama (app1), image-render-worker memakai egress lokal untuk ke S3.
+
+networks:
+  app: !override
+    name: puisiapp-app
+    external: true
+  data: !override
+    name: puisiapp-data
+    external: true

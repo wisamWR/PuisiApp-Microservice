@@ -6,6 +6,8 @@
 #
 # Opsi tambahan:
 #   --ip <IP>   pakai IP ini, bukan IP dari metadata EC2 (mis. bila memakai Elastic IP/CloudFront)
+#   --multi     deploy terdistribusi ke beberapa t3.small (infra/multi/README.md): COMPOSE_FILE
+#               ikut memuat infra/docker-compose.multi.yml. Jalankan di instans app1 (Elastic IP).
 #   --timpa     timpa .env yang sudah ada. HATI-HATI: password baru tidak cocok dengan volume
 #               database lama, jadi pakai hanya bersama `docker compose down -v`.
 #
@@ -13,13 +15,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUCKET=""; IP=""; MODE=baru; TIMPA=false
+BUCKET=""; IP=""; MODE=baru; TIMPA=false; MULTI=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --perbarui-ip) MODE=ip ;;
     --ip) IP="${2:?--ip butuh nilai}"; shift ;;
     --timpa) TIMPA=true ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --multi) MULTI=true ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     -*) echo "Opsi tidak dikenal: $1" >&2; exit 1 ;;
     *) BUCKET="$1" ;;
   esac
@@ -92,7 +95,11 @@ while IFS= read -r kunci; do
 done < <(grep -oE '^[A-Z0-9_]*_(PASS|PASSWORD)=' .env | tr -d '=' | sort -u)
 
 # ---------------------------------------------------------------- compose dan jaringan
-set_env COMPOSE_FILE "infra/docker-compose.yml:infra/docker-compose.ec2.yml"
+if [ "$MULTI" = true ]; then
+  set_env COMPOSE_FILE "infra/docker-compose.yml:infra/docker-compose.ec2.yml:infra/docker-compose.multi.yml"
+else
+  set_env COMPOSE_FILE "infra/docker-compose.yml:infra/docker-compose.ec2.yml"
+fi
 set_env COMPOSE_PROFILES "lengkap"
 set_env GATEWAY_BIND "0.0.0.0"
 set_env GATEWAY_HOST_PORT "80"
@@ -135,4 +142,5 @@ echo "  password acak  : ${jumlah} variabel"
 echo "  S3_BUCKET      : ${BUCKET}"
 echo "  APP_BASE_URL   : http://${IP}"
 echo "  COOKIE_SECURE  : false"
+[ "$MULTI" = true ] && echo "  mode           : terdistribusi (docker-compose.multi.yml)"
 echo "Lanjutkan ke Langkah 4: docker compose config --quiet && docker compose pull"

@@ -118,7 +118,14 @@ echo "[cf] 4/4 Perbarui .env dan container"
 set_env APP_BASE_URL "https://${DOMAIN}"
 set_env COOKIE_SECURE "true"
 set_env CLOUDFRONT_DIST_ID "$DIST_ID"
-if docker compose ps -q >/dev/null 2>&1 && [ -n "$(docker compose ps -q)" ]; then
+if grep -q '^COMPOSE_FILE=.*docker-compose.multi.yml' .env; then
+  # Terdistribusi: hanya service app1 yang dibuat ulang di sini; .env baru dibagikan lewat S3.
+  BUCKET="$(grep -E '^S3_BUCKET=' .env | cut -d= -f2-)"
+  bash infra/multi/env-bersama.sh unggah "$BUCKET"
+  bash infra/multi/jalankan.sh app1
+  echo "PENTING: di instans app2 jalankan juga:"
+  echo "  bash infra/multi/env-bersama.sh unduh ${BUCKET} && bash infra/multi/jalankan.sh app2"
+elif [ -n "$(docker compose ps -q 2>/dev/null)" ]; then
   docker compose up -d --no-build
 fi
 
