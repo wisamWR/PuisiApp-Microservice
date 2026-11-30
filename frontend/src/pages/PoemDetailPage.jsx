@@ -203,6 +203,17 @@ export default function PoemDetailPage() {
           <p className="poem-detail-placeholder">{galatPoem}</p>
         ) : poem ? (
           <div className="poem-verse-body">
+            {poem?.image?.url ? (
+              <figure className="poem-gambar-kutipan">
+                <img
+                  src={poem.image.url}
+                  alt={`Gambar kutipan puisi ${poem.title}`}
+                  width={poem.image.width}
+                  height={poem.image.height}
+                  loading="lazy"
+                />
+              </figure>
+            ) : null}
             {poem.body
               .replace(/\r\n/g, '\n')
               .split(/\n\s*\n/)
