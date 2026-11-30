@@ -46,10 +46,6 @@ const pageInfo = {
     title: 'Daftar',
     description: 'Buat akun baru dan bergabung dengan komunitas PuisiApp.',
   },
-  moderation: {
-    title: 'Moderasi',
-    description: 'Ruang kerja moderator untuk meninjau konten komunitas.',
-  },
   notFound: {
     title: 'Halaman tidak ditemukan',
     description: 'Alamat yang kamu buka tidak tersedia. Kembali ke Beranda lewat navigasi.',

@@ -49,7 +49,6 @@ function App() {
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
             <Route path="reset-password" element={<ResetPasswordPage />} />
             <Route path="verify-email" element={<VerifyEmailPage />} />
-            <Route path="moderation" element={<PlaceholderPage pageKey="moderation" />} />
             <Route path="*" element={<PlaceholderPage pageKey="notFound" />} />
           </Route>
         </Routes>
