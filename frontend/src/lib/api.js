@@ -81,7 +81,8 @@ export async function apiRequest(path, options = {}) {
 
   // tanpaAlihLogin: 401 cukup dilempar sebagai ApiError tanpa pindah ke /login
   // (mis. skor vote di kartu publik saat pengguna belum masuk).
-  const { sudahCobaRefresh = false, tanpaAlihLogin = false, ...fetchOptions } = options
+  // responseType 'blob': body sukses dikembalikan sebagai Blob (mis. unduhan PDF), bukan teks.
+  const { sudahCobaRefresh = false, tanpaAlihLogin = false, responseType, ...fetchOptions } = options
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   const url = `${API_BASE_URL}${normalizedPath}`
 
@@ -102,7 +103,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!headers.has('Accept')) {
-    headers.set('Accept', 'application/json')
+    headers.set('Accept', responseType === 'blob' ? '*/*' : 'application/json')
   }
 
   const response = await fetch(url, {
@@ -112,13 +113,14 @@ export async function apiRequest(path, options = {}) {
     credentials: 'include',
   })
 
-  const data = await parseResponse(response)
+  const data =
+    responseType === 'blob' && response.ok ? await response.blob() : await parseResponse(response)
 
   // Sesi kedaluwarsa: perbarui lewat refresh token sekali, lalu ulangi request.
   if (response.status === 401 && !sudahCobaRefresh && !JALUR_AUTH.includes(normalizedPath)) {
     const diperbarui = await refreshSesi()
     if (diperbarui) {
-      return apiRequest(path, { ...fetchOptions, sudahCobaRefresh: true, tanpaAlihLogin })
+      return apiRequest(path, { ...fetchOptions, sudahCobaRefresh: true, tanpaAlihLogin, responseType })
     }
   }
 
