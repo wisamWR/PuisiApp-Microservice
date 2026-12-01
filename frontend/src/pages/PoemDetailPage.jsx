@@ -26,7 +26,9 @@ export default function PoemDetailPage() {
 
   const demoPoem = SAMPLE_MOOD_POEMS.find((p) => p.poem_id === id) || null
   // Riwayat authorship hanya untuk pemilik (API membalas 404 untuk akun lain).
-  const isPemilik = Boolean(user?.id && poem?.author_id && poem.author_id === user.id)
+  // poem-query mengirim is_owner dan author.id; author_id dipertahankan untuk data lama.
+  const idPenulis = poem?.author?.id ?? poem?.author_id
+  const isPemilik = Boolean(poem?.is_owner === true || (user?.id && idPenulis && idPenulis === user.id))
   // Teks per larik untuk kartu emosi: indeks sama dengan emotion-worker (baris tidak kosong).
   const teksLarik = demoPoem
     ? demoPoem.text_lines
@@ -147,7 +149,9 @@ export default function PoemDetailPage() {
       const resp = await api.get(`/poems/${encodeURIComponent(id)}/certificate`, {
         responseType: 'blob',
       })
-      const url = window.URL.createObjectURL(new Blob([resp.data], { type: 'application/pdf' }))
+      const url = window.URL.createObjectURL(
+        resp.data instanceof Blob ? resp.data : new Blob([resp.data], { type: 'application/pdf' }),
+      )
       const link = document.createElement('a')
       link.href = url
       link.setAttribute('download', `authorship-${id}.pdf`)
@@ -155,6 +159,8 @@ export default function PoemDetailPage() {
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
+    } catch (err) {
+      setAuthorshipError(err?.message || 'Gagal mengunduh sertifikat.')
     } finally {
       setDownloadingCert(false)
     }
